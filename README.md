@@ -6,25 +6,54 @@ Tkinter と Pillow で作られた画像圧縮 GUI です。画像の縮小（�
 
 ## 必要な環境
 
-- Python 3.10 以上（開発・動作確認は 3.13）
-- Tkinter（Windows / macOS の公式インストーラ版 Python には同梱されています。Linux では `python3-tk` などのパッケージが必要な場合があります）
-- Pillow 10.1 以上
+- [uv](https://docs.astral.sh/uv/)（Python 本体と依存ライブラリは uv が管理します）
+- Python 3.13（`.python-version` で固定しています。手元に無くても uv が自動でインストールします）
+- Tkinter（Windows / macOS の Python には同梱されています。Linux では `python3-tk` などのパッケージが必要な場合があります）
 
-## インストール
+依存ライブラリは Pillow だけです。バージョンは `pyproject.toml` と `uv.lock` で管理しています。
 
-```bash
-pip install -r requirements.txt
+## セットアップ
+
+uv が未インストールの場合は、先にインストールします。
+
+```powershell
+# Windows
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
 ```
 
-uv を使う場合は `uv sync` を実行してください。
+```bash
+# macOS / Linux
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+リポジトリを取得して、環境を作ります。
+
+```bash
+git clone git@github.com:shiba0627/Img_Compressor.git
+cd Img_Compressor
+uv sync
+```
+
+`uv sync` を実行すると、`.venv/` が作られ、`uv.lock` に記録されたバージョンの Pillow がインストールされます。
 
 ## 起動方法
 
 ```bash
-python main.py
+uv run python main.py
 ```
 
-uv を使う場合は `uv run python main.py` で起動します。
+`uv run` は実行前に環境が `uv.lock` と一致しているかを確認するので、`uv sync` を省略しても起動できます。
+
+## 依存ライブラリの管理
+
+| 操作 | コマンド |
+|---|---|
+| ライブラリを追加 | `uv add <パッケージ名>` |
+| ライブラリを削除 | `uv remove <パッケージ名>` |
+| Pillow を更新 | `uv lock --upgrade-package pillow` を実行してから `uv sync` |
+| ロックファイルどおりに環境を再現 | `uv sync --locked` |
+
+`pyproject.toml` と `uv.lock` は必ず一緒にコミットしてください。`requirements.txt` は uv を使わない環境向けの参考用で、uv では使いません。
 
 ## 操作方法
 
@@ -93,14 +122,17 @@ main.py              起動スクリプト
 gui.py               Tkinter の GUI とイベント処理（重い処理はバックグラウンドスレッドで実行）
 image_processor.py   読み込み、リサイズ、モード変換、エンコード（プレビューと保存で共通）
 file_manager.py      ファイル名の生成、保存先の管理、保存
-requirements.txt     依存ライブラリ
+pyproject.toml       プロジェクト設定と依存ライブラリ（uv）
+uv.lock              依存ライブラリのバージョンを固定するロックファイル
+.python-version      使用する Python のバージョン
+requirements.txt     uv を使わない環境向け（参考）
 tests/               自動テスト（unittest）
 ```
 
 ## テスト
 
 ```bash
-python -m unittest -v
+uv run python -m unittest -v
 ```
 
 GUI のテスト（`tests/test_gui.py`）は Tk を起動します。ディスプレイのない環境では自動的にスキップされます。
