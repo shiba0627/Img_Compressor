@@ -1,0 +1,9 @@
+[project]
+name = "compress"
+version = "0.1.0"
+description = "Tkinter + Pillow による画像圧縮 GUI ツール"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "pillow>=13.0.0",
+]
