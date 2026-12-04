@@ -35,6 +35,21 @@ PERCENT_RANGE = (1, 100)
 # 誤入力による極端なメモリ消費を防ぐための上限
 MAX_DIMENSION = 20000
 
+# おすすめ設定。保存形式は変更せず、縮小率と圧縮設定だけを指定する。
+PRESETS = {
+    "高画質": {"percent": 100, "quality": 90, "compress_level": 9},
+    "標準": {"percent": 75, "quality": 80, "compress_level": 9},
+    "軽量": {"percent": 50, "quality": 70, "compress_level": 9},
+}
+CUSTOM_PRESET = "カスタム"
+
+
+def match_preset(percent: int, quality: int, compress_level: int) -> str:
+    """値が一致するプリセット名を返す。どれにも一致しなければ CUSTOM_PRESET。"""
+    values = {"percent": percent, "quality": quality, "compress_level": compress_level}
+    return next((name for name, preset in PRESETS.items() if preset == values), CUSTOM_PRESET)
+
+
 RESAMPLE = Image.Resampling.LANCZOS
 WHITE = (255, 255, 255)
 

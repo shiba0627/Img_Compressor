@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 from image_processor import (
@@ -31,6 +34,19 @@ def ensure_output_dir(output_dir: Path = OUTPUT_DIR) -> Path:
     except OSError as e:
         raise SaveError(f"保存先フォルダを作成できません: {output_dir}\n{e}") from e
     return output_dir
+
+
+def open_output_dir(output_dir: Path = OUTPUT_DIR) -> None:
+    """保存先フォルダを OS のファイルマネージャで開く。無ければ作成する。"""
+    ensure_output_dir(output_dir)
+    try:
+        if sys.platform == "win32":
+            os.startfile(output_dir)  # コマンドの "start フォルダ" に相当
+        else:
+            opener = "open" if sys.platform == "darwin" else "xdg-open"
+            subprocess.Popen([opener, str(output_dir)])
+    except OSError as e:
+        raise SaveError(f"フォルダを開けません: {output_dir}\n{e}") from e
 
 
 def sanitize_stem(stem: str) -> str:

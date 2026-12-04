@@ -20,10 +20,12 @@ from PIL import ImageTk
 import file_manager
 from image_processor import (
     COMPRESS_LEVEL_RANGE,
+    CUSTOM_PRESET,
     FORMAT_LABELS,
     LABEL_TO_FORMAT,
     MAX_DIMENSION,
     PERCENT_RANGE,
+    PRESETS,
     QUALITY_RANGE,
     CompressionSettings,
     ImageLoadError,
@@ -34,6 +36,7 @@ from image_processor import (
     format_file_size,
     load_image,
     make_thumbnail,
+    match_preset,
     probe_format,
     reduction_rate,
 )
@@ -192,6 +195,16 @@ class ImageCompressorApp:
         self.count_label = ttk.Label(files, text="画像が読み込まれていません")
         self.count_label.pack(anchor="w", pady=(4, 0))
 
+        # おすすめ設定
+        preset = ttk.Frame(left)
+        preset.pack(fill="x", pady=(8, 0))
+        ttk.Label(preset, text="おすすめ設定:").pack(side="left")
+        self.preset_var = tk.StringVar(value=CUSTOM_PRESET)
+        self.preset_combo = ttk.Combobox(preset, textvariable=self.preset_var, state="readonly",
+                                         width=10, values=[*PRESETS, CUSTOM_PRESET])
+        self.preset_combo.pack(side="left", padx=4)
+        self.preset_combo.bind("<<ComboboxSelected>>", lambda e: self._apply_preset())
+
         # 4-6. リサイズ
         resize = ttk.LabelFrame(left, text="リサイズ (Lanczos)", padding=6)
         resize.pack(fill="x", pady=(8, 0))
@@ -270,6 +283,9 @@ class ImageCompressorApp:
         self.btn_preview.pack(fill="x")
         self.btn_save = ttk.Button(act, text="保存 (output/ フォルダ)", command=self._on_save)
         self.btn_save.pack(fill="x", pady=(4, 0))
+        self.btn_open_output = ttk.Button(act, text="保存先フォルダを開く",
+                                          command=self._on_open_output)
+        self.btn_open_output.pack(fill="x", pady=(4, 0))
         self.progress = ttk.Progressbar(act, mode="determinate")
         self.progress.pack(fill="x", pady=(8, 0))
         self.progress_label = ttk.Label(act, text="")
@@ -420,7 +436,32 @@ class ImageCompressorApp:
         settings.validate()
         return settings
 
+    def _apply_preset(self) -> None:
+        """選択したおすすめ設定を入力欄へ反映する (保存形式は変えない)。"""
+        preset = PRESETS.get(self.preset_var.get())
+        if preset is None:  # 「カスタム」は値を変更しない
+            self._sync_preset()
+            return
+        self.resize_mode.set("percent")
+        self.percent_var.set(str(preset["percent"]))
+        self.quality_slider.var.set(str(preset["quality"]))
+        self.compress_slider.var.set(str(preset["compress_level"]))
+        self._update_resize_mode()
+        self._set_status("おすすめ設定を適用しました。「プレビュー更新」で確認してください。")
+
+    def _sync_preset(self) -> None:
+        """現在の入力値に合わせて、おすすめ設定の表示を更新する。"""
+        name = CUSTOM_PRESET
+        if self.resize_mode.get() == "percent":
+            try:
+                name = match_preset(int(self.percent_var.get()), int(self.quality_slider.var.get()),
+                                    int(self.compress_slider.var.get()))
+            except ValueError:
+                pass
+        self.preset_var.set(name)
+
     def _on_settings_changed(self) -> None:
+        self._sync_preset()
         if self.preview_result is not None and not self.settings_dirty:
             self.settings_dirty = True
             self.stale_label.configure(
@@ -615,6 +656,12 @@ class ImageCompressorApp:
         self._save_thread = threading.Thread(target=work, daemon=True)
         self._save_thread.start()
 
+    def _on_open_output(self) -> None:
+        try:
+            file_manager.open_output_dir(self.output_dir)
+        except file_manager.SaveError as e:
+            messagebox.showerror("エラー", str(e))
+
     def _on_save_done(self, saved, errors, cancelled) -> None:
         self._saving = False
         self._set_controls_enabled(True)
@@ -641,6 +688,7 @@ class ImageCompressorApp:
         if not self._previewing:
             self.btn_preview.state(st)
         self.format_combo.configure(state="readonly" if enabled else "disabled")
+        self.preset_combo.configure(state="readonly" if enabled else "disabled")
         self.listbox.configure(state="normal" if enabled else "disabled")
         self.quality_slider.set_enabled(enabled)
         self.compress_slider.set_enabled(enabled)

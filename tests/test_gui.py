@@ -145,6 +145,37 @@ class GuiTests(unittest.TestCase):
         self.app._on_preview()
         self.assertEqual(self.dialogs[n][0], "showerror")
 
+    def test_presets(self):
+        self.assertEqual(self.app.preset_var.get(), "カスタム")
+        self.app.resize_mode.set("pixels")
+        self.app.format_var.set("WebP")
+        self.app.preset_var.set("標準")
+        self.app._apply_preset()
+        s = self.app.collect_settings()
+        self.assertEqual((s.resize_mode, s.percent, s.quality, s.format), ("percent", 75, 80, "WEBP"))
+        self.assertEqual(self.app.preset_var.get(), "標準")
+        self.assertEqual(int(self.app.quality_slider.scale.get()), 80)
+
+        # 手で値を変えると「カスタム」、一致する値に戻すとプリセット名
+        self.app.quality_slider.var.set("81")
+        self.assertEqual(self.app.preset_var.get(), "カスタム")
+        self.app.quality_slider.var.set("80")
+        self.assertEqual(self.app.preset_var.get(), "標準")
+        self.app.resize_mode.set("pixels")
+        self.app._update_resize_mode()
+        self.assertEqual(self.app.preset_var.get(), "カスタム")
+
+    def test_open_output_folder(self):
+        # 実際にエクスプローラーを開かないようにモックする
+        with mock.patch.object(gui.file_manager.sys, "platform", "win32"), \
+                mock.patch.object(gui.file_manager.os, "startfile", create=True) as startfile:
+            self.app.btn_open_output.invoke()
+            self.assertTrue(self.out.is_dir())  # 無ければ作成してから開く
+            startfile.assert_called_once_with(self.out)
+            startfile.side_effect = OSError("boom")
+            self.app.btn_open_output.invoke()
+        self.assertEqual(self.dialogs[-1][0], "showerror")
+
     def test_no_image_selected(self):
         self.app._on_preview()
         self.app._on_save()
